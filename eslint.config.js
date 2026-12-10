@@ -1,11 +1,13 @@
 const js = require('@eslint/js');
+const globals = require('globals');
 
 module.exports = [
-  js.configs.recommended,      // use the recommended rules
+  js.configs.recommended,
   {
     languageOptions: {
-      sourceType: 'commonjs',  // we use require/module.exports
+      sourceType: 'commonjs',
       ecmaVersion: 'latest',
+      globals: globals.node,   // ← tells ESLint about process, console, etc.
     },
   },
 ];
