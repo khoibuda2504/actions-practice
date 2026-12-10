@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -6,8 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read # default for ALL jobs: read-only
+
 jobs:
-  lint: # ← NEW job
+  # ---------- CI (unchanged) ----------
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,19 +21,52 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22, 24, 26] # one job per version
-
+        node-version: [22, 24, 26]
     steps:
-      - uses: actions/checkout@v4 # copy my code onto the machine
-
-      - uses: actions/setup-node@v4 # install Node.js
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }} # ← filled in per job
+          node-version: ${{ matrix.node-version }}
           cache: npm
+      - run: npm ci
+      - run: npm test
 
-      - run: npm ci # install dependencies from the lockfile
-      - run: npm test # run the tests
+  # ---------- CD (new) ----------
+  build:
+    needs: [lint, test] # only if CI passed
+    if: github.event_name == 'push' # only after merge, never on PRs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          APP_NAME: ${{ vars.APP_NAME }} # your variable from Lesson 5
+      - uses: actions/upload-pages-artifact@v3 # package the site
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: # extra powers for THIS job only
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
