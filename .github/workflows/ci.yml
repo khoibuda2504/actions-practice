@@ -5,15 +5,21 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24, 26] # one job per version
+
     steps:
       - uses: actions/checkout@v4 # copy my code onto the machine
 
       - uses: actions/setup-node@v4 # install Node.js
         with:
-          node-version: 24
+          node-version: ${{ matrix.node-version }} # ← filled in per job
+          cache: npm
 
       - run: npm ci # install dependencies from the lockfile
       - run: npm test # run the tests
